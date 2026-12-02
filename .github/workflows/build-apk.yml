@@ -80,7 +80,7 @@ jobs:
           if [ -n "$f" ]; then
             sed -i "s/jcenter()/mavenCentral()/g" "$f"
             sed -i "s/compileOnly 'com.amap.api:3dmap/implementation 'com.amap.api:3dmap/" "$f"
-            sed -i "s/compileSdkVersion 29/compileSdk = 35/" "$f"
+            sed -i "s/compileSdkVersion 29/compileSdk = 34/" "$f"
             sed -i "s|^android {|android {\\n    namespace 'com.amap.flutter.amap_flutter_map'|" "$f"
             echo "----- 修补后 -----"
             cat "$f"
