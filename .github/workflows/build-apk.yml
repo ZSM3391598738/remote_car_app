@@ -38,14 +38,20 @@ jobs:
           channel: stable
           cache: true
 
+      # 仅用于打印 SHA1（高德 Key 要绑「包名 + SHA1」）。
+      # 这一步只是信息输出，任何异常都不该拖垮整个构建
       - name: 打印 debug SHA1
+        continue-on-error: true
         run: |
           KS="$HOME/.android/debug.keystore"
-          [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US" || true
+          fi
           keytool -list -v -keystore "$KS" -alias androiddebugkey \
-            -storepass android -keypass android | grep -E "SHA1:"
+            -storepass android -keypass android 2>/dev/null | grep -E "SHA1:" || true
           echo "包名：com.example.remote_car_app"
 
       - name: 生成 android 壳并打补丁
@@ -56,7 +62,31 @@ jobs:
       - name: 拉取依赖
         run: flutter pub get 2>&1 | tee pubget.log
 
-      - name: 静态检查 + 单测（不阻断，但记录全部错误）
+      # 高德插件是 2021 年的工程：jcenter 已关停、Gradle 写法过时。
+      # 这里改 pub 缓存里的插件构建脚本（只改构建配置，不动 Dart 代码）
+      - name: 修补高德插件的旧 Gradle 脚本
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, sys
+          cache = os.environ.get('PUB_CACHE') or os.path.expanduser('~/.pub-cache')
+          cands = glob.glob(os.path.join(cache, 'hosted', '*', 'amap_flutter_map-*', 'android', 'build.gradle'))
+          if not cands:
+              print('未找到 amap_flutter_map 的 build.gradle，跳过')
+              sys.exit(0)
+          p = cands[0]
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('jcenter()', 'mavenCentral()')
+          s = s.replace('compileSdkVersion 29', 'compileSdkVersion 34')
+          s = s.replace("compileOnly 'com.amap.api:3dmap", "implementation 'com.amap.api:3dmap")
+          if 'namespace' not in s:
+              s = re.sub(r"android\s*\{", "android {\n    namespace 'com.amap.flutter.amap_flutter_map'", s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('已修补:', p)
+          print(s)
+          PY
+
+      # 不阻断，但完整输出到日志，并把每条错误转成 annotation 留痕
+      - name: 静态检查 + 单测（只记录，不阻断）
         run: |
           flutter analyze --no-fatal-infos > analyze.log 2>&1 || true
           flutter test > test.log 2>&1 || true
@@ -74,8 +104,8 @@ jobs:
             --dart-define=AMAP_ANDROID_KEY="${AMAP_ANDROID_KEY}" > build.log 2>&1
           code=$?
           echo "退出码: $code"
-          echo "----- build.log 尾部 150 行 -----"
-          tail -150 build.log
+          echo "----- build.log 尾部 200 行 -----"
+          tail -200 build.log
           grep -nE "error:|FAILURE:|What went wrong|Caused by|Execution failed|Could not|A problem occurred|\.dart:[0-9]+:" build.log \
             | head -25 | sed 's/^/::error::/' || true
           exit $code
@@ -88,17 +118,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: 失败时把日志发成 commit 评论
+      # 双通道上报：commit 评论（正文可读）+ annotation（匿名 API 可读）
+      - name: 失败时上报日志
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for f in analyze.log test.log build.log shell.log pubget.log; do
-            if [ -f "$f" ]; then echo "===== $f （尾部 150 行）====="; tail -150 "$f"; fi
-          done > report.txt
-          head -c 60000 report.txt | jq -Rs '{body: .}' > payload.json
-          curl -sS -X POST \
+          {
+            echo "### 构建失败日志（自动上报）"
+            echo ""
+            echo '```text'
+            for f in analyze.log test.log build.log shell.log pubget.log; do
+              if [ -f "$f" ]; then
+                echo "===== $f（尾部 200 行）====="
+                tail -200 "$f"
+                echo
+              fi
+            done
+            echo '```'
+          } > report.txt
+          echo "report.txt 行数: $(wc -l < report.txt)"
+          head -c 60000 report.txt > report_trim.txt
+          jq -Rs '{body: .}' report_trim.txt > payload.json
+          code=$(curl -sS -o resp.json -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
-            -d @payload.json > /dev/null && echo "日志已发到 commit 评论"
+            -d @payload.json)
+          echo "commit 评论 HTTP $code"
+          head -c 400 resp.json || true
+          echo ""
+          # 备用通道：最后 10 行日志转 annotation，未登录也能通过 API 读到
+          tail -n 10 build.log 2>/dev/null | sed 's/^/::error::/' || true
