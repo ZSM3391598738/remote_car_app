@@ -1,5 +1,5 @@
 # ============================================================================
-# 云端构建 Android APK（v5）
+# 云端构建 Android APK（v7：修清单 applicationName 占位符 + 编译版本统一 34）
 #
 # 失败时会把完整日志提交回仓库 remote_car_app/ci-log.txt（匿名可读，便于排查）。
 # 地图出图：仓库 Settings → Secrets and variables → Actions 新建 AMAP_ANDROID_KEY
@@ -68,11 +68,32 @@ jobs:
           AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY || github.event.inputs.amap_key }}
         run: bash scripts/prepare_android.sh 2>&1 | tee shell.log
 
+      # ⚠️ 已知坑（上一轮 run#9 就栽在这）：
+      # Flutter 3.24.5 的 flutter-gradle-plugin（flutter.gradle.kts）会把 applicationName
+      # 写进 defaultConfig.manifestPlaceholders，值是 android.app.Application。
+      # 而 scripts/patch_android.py 注入高德 Key 时写的是 `manifestPlaceholders = [AMAP_KEY: ...]`
+      # —— 这是整体替换 Map，把刚写好的 applicationName 冲掉了，于是清单合并报
+      #   "Attribute application@name ... requires a placeholder substitution but no value
+      #    for <applicationName> is provided"。
+      # 兜底做法：把清单里的 ${applicationName} 定格成 android.app.Application。
+      # （Flutter 源码注释：设成 android.app.Application 等价于不写这个属性）
+      - name: 修补清单占位符
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:name="\${applicationName}"|android:name="android.app.Application"|' "$M"
+          echo "----- 清单 application 相关行 -----"
+          grep -nE '<application|android:name' "$M" | head -8
+
       - name: 拉取依赖
         run: flutter pub get 2>&1 | tee pubget.log
 
-      # 高德插件是 2021 年的工程：jcenter 已关停、3dmap 用 compileOnly 导致运行期缺类、
-      # compileSdkVersion 停在 29 会让资源链接找不到 android:attr/lStar（API 31 才有）
+      # 高德插件是 2021 年的工程，两处坑：
+      #   1) jcenter 已关停 → 换 mavenCentral
+      #   2) 3dmap 写成 compileOnly → 打包后运行期找不到类 → 换 implementation
+      #   3) compileSdkVersion 停在 29 → 资源链接报 android:attr/lStar not found（API 31 才引入）
+      #      统一抬到 34 即可：android-34 里已有 lStar。
+      # 注意：不要再抬到 35 —— AGP 7.4.2 自带的 aapt2 读不懂 android-35 的资源表，
+      # 会报 "RES_TABLE_TYPE_TYPE entry offsets overlap actual entry data"。
       - name: 修补高德插件旧 Gradle 脚本
         run: |
           f=$(ls -d "$HOME"/.pub-cache/hosted/*/amap_flutter_map-*/android/build.gradle 2>/dev/null | head -1)
@@ -80,13 +101,12 @@ jobs:
           if [ -n "$f" ]; then
             sed -i "s/jcenter()/mavenCentral()/g" "$f"
             sed -i "s/compileOnly 'com.amap.api:3dmap/implementation 'com.amap.api:3dmap/" "$f"
-            sed -i "s/compileSdkVersion 29/compileSdk = 34/" "$f"
+            sed -i -E "s/compileSdkVersion[[:space:]]*[0-9]+/compileSdk = 34/" "$f"
             sed -i "s|^android {|android {\\n    namespace 'com.amap.flutter.amap_flutter_map'|" "$f"
             echo "----- 修补后 -----"
             cat "$f"
           fi
-          # 宿主 app 也用 35：flutter_plugin_android_lifecycle 2.0.26 是按 SDK 35 编译的，
-          # 低于 35 会在 checkReleaseAarMetadata 阶段直接被拒
+          # 宿主 app 保持 patch_android.py 写入的 compileSdk 34（两端版本必须一致）
           grep -nE "compileSdk|namespace" android/app/build.gradle || true
 
       - name: 静态检查
