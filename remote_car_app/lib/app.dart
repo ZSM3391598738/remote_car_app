@@ -41,7 +41,7 @@ class _RemoteCarAppState extends State<RemoteCarApp> {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: <SingleChildWidget>[
+      providers:[
         ChangeNotifierProvider<SettingsProvider>.value(value: widget.settings),
         ChangeNotifierProvider<ConnectionManager>.value(value: _connection),
         ChangeNotifierProvider<TelemetryProvider>(
