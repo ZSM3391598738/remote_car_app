@@ -1,5 +1,4 @@
 import 'package:amap_flutter_base/amap_flutter_base.dart';
-import 'package:amap_flutter_map/amap_flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -100,7 +99,7 @@ class _MapPageState extends State<MapPage> {
               onModeChanged: (LinkMode mode) => _handleModeChanged(context, mode),
             ),
 
-            // Key 没配时地图必然白屏，先把原因说清楚，省得以为是代码坏了
+            // Key 没配时地图模块已被安全关闭，把原因和补救办法说清楚
             if (!AmapConfig.hasDartKey) ...<Widget>[
               const SizedBox(height: 8),
               const _KeyMissingBanner(),
@@ -109,18 +108,24 @@ class _MapPageState extends State<MapPage> {
             const SizedBox(height: 12),
 
             // ---------- 地图 ----------
+            // ⚠️ Key 没配时**绝不创建 AMapWidget**。
+            // 高德 3dmap 8.1.0 拿不到 key 时不是"白屏"，而是在原生层直接崩，
+            // 手机上表现为「xxx 发生崩溃 / 已停止运行」的系统弹窗，Dart 侧完全拦不住。
+            // 所以这里退化成占位页：地图不可用，但控制页、连接、遥测照常工作。
             Expanded(
-              child: VehicleMap(
-                telemetry: telemetryProvider.latest,
-                target: vehicle == null
-                    ? null
-                    : LatLng(vehicle.lat, vehicle.lng),
-                track: mapView.track,
-                trackLabel: '最近 ${mapView.windowLabel}',
-                following: mapView.following,
-                onFollowPaused: mapView.pauseFollowing,
-                onRecenter: mapView.resumeFollowing,
-              ),
+              child: AmapConfig.hasDartKey
+                  ? VehicleMap(
+                      telemetry: telemetryProvider.latest,
+                      target: vehicle == null
+                          ? null
+                          : LatLng(vehicle.lat, vehicle.lng),
+                      track: mapView.track,
+                      trackLabel: '最近 ${mapView.windowLabel}',
+                      following: mapView.following,
+                      onFollowPaused: mapView.pauseFollowing,
+                      onRecenter: mapView.resumeFollowing,
+                    )
+                  : const _MapUnavailablePlaceholder(),
             ),
 
             const SizedBox(height: 8),
@@ -214,7 +219,8 @@ class _KeyMissingBanner extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              '未配置高德 Key，地图会白屏。执行 flutter run --dart-define=AMAP_ANDROID_KEY=你的Key 重启；'
+              '未配置高德 Key，地图模块已安全关闭（这样 App 不会启动崩溃）。'
+              '配置后重新构建即可出图：仓库 Settings → Secrets 加 AMAP_ANDROID_KEY，'
               '详细步骤见 docs/amap_setup.md',
               style: TextStyle(
                 color: AppTheme.warning,
@@ -224,6 +230,61 @@ class _KeyMissingBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 地图不可用时的占位（没配高德 Key）
+///
+/// 为什么要有这个占位：高德 SDK 拿不到 key 会在原生层崩溃，导致整个 App 起不来。
+/// 「不创建地图」比「让地图白屏」重要得多，所以 Key 缺失时用这个占位顶掉地图区域。
+class _MapUnavailablePlaceholder extends StatelessWidget {
+  const _MapUnavailablePlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.map_outlined,
+                size: 44,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                '地图未启用',
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '没有配置高德 Key。为了不让 App 启动就崩溃，\n地图模块已被安全关闭。\n\n'
+                '控制页的方向键、速度、电量、信号、连接状态均可正常使用。',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 11.5,
+                  height: 1.7,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
