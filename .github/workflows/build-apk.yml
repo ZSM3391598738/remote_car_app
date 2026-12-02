@@ -87,7 +87,6 @@ jobs:
           fi
           # 宿主 app 也用 35：flutter_plugin_android_lifecycle 2.0.26 是按 SDK 35 编译的，
           # 低于 35 会在 checkReleaseAarMetadata 阶段直接被拒
-          sed -i "s/compileSdk = 34/compileSdk = 35/" android/app/build.gradle
           grep -nE "compileSdk|namespace" android/app/build.gradle || true
 
       - name: 静态检查
