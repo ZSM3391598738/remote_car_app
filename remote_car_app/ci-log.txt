@@ -1,7 +1,7 @@
 # CI 失败日志
 
-- run: 46839852431
-- sha: d20c3c6c8a301ae3b65e87630342c8325bf50ed3
+- run: 46841702541
+- sha: ee8e08bc6bf744f500e266568f05d76a28b20797
 
 ## shell.log
 ```text
@@ -98,7 +98,7 @@ Analyzing remote_car_app...
 warning • The include file 'package:flutter_lints/flutter_lints.yaml' in '/home/runner/work/remote_car_app/remote_car_app/remote_car_app/analysis_options.yaml' can't be found when analyzing '/home/runner/work/remote_car_app/remote_car_app/remote_car_app' • analysis_options.yaml:1:10 • include_file_not_found
 warning • Unused import: 'package:amap_flutter_map/amap_flutter_map.dart' • lib/features/map/map_page.dart:2:8 • unused_import
 
-2 issues found. (ran in 10.7s)
+2 issues found. (ran in 6.7s)
 ```
 
 ## test.log
@@ -153,16 +153,23 @@ Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
 Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 5232 bytes (99.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
-/home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/app/src/main/AndroidManifest.xml:10:9-42 Error:
-	Attribute application@name at AndroidManifest.xml:10:9-42 requires a placeholder substitution but no value for <applicationName> is provided.
-/home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/app/src/main/AndroidManifest.xml Error:
-	Validation failed, exiting
+Caught exception: Already watching path: /opt/hostedtoolcache/flutter/stable-3.24.5-x64/flutter/packages/flutter_tools/gradle
+e: /home/runner/.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm/1.9.1/b17951747e38bf3986a24431b9ba0d039958aa5f/annotation-jvm-1.9.1.jar!/META-INF/annotation.kotlin_module: Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 1.9.0, expected version is 1.7.1.
+e: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24/9928532f12c66ad816a625b3f9984f8368ca6d2b/kotlin-stdlib-1.9.24.jar!/META-INF/kotlin-stdlib.kotlin_module: Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 1.9.0, expected version is 1.7.1.
+e: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24/9928532f12c66ad816a625b3f9984f8368ca6d2b/kotlin-stdlib-1.9.24.jar!/META-INF/kotlin-stdlib-jdk8.kotlin_module: Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 1.9.0, expected version is 1.7.1.
+e: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.9.24/9928532f12c66ad816a625b3f9984f8368ca6d2b/kotlin-stdlib-1.9.24.jar!/META-INF/kotlin-stdlib-jdk7.kotlin_module: Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 1.9.0, expected version is 1.7.1.
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:processReleaseMainManifest'.
-> Manifest merger failed with multiple errors, see logs
+Execution failed for task ':flutter_plugin_android_lifecycle:verifyReleaseResources'.
+> A failure occurred while executing com.android.build.gradle.tasks.VerifyLibraryResourcesTask$Action
+   > Android resource linking failed
+     ERROR:AAPT: aapt2 E 12-02 08:33:28  3923  3923 LoadedArsc.cpp:94] RES_TABLE_TYPE_TYPE entry offsets overlap actual entry data.
+     aapt2 E 12-02 08:33:28  3923  3923 ApkAssets.cpp:149] Failed to load resources table in APK '/usr/local/lib/android/sdk/platforms/android-35/android.jar'.
+     error: failed to load include path /usr/local/lib/android/sdk/platforms/android-35/android.jar.
+
+
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -171,8 +178,20 @@ Execution failed for task ':app:processReleaseMainManifest'.
 
 * Get more help at https://help.gradle.org
 
-BUILD FAILED in 2m 45s
-Running Gradle task 'assembleRelease'...                          166.1s
+BUILD FAILED in 2m 15s
+Running Gradle task 'assembleRelease'...                          135.7s
+
+┌─ Flutter Fix ────────────────────────────────────────────────────────────────────────────────┐
+│ [!] Your project requires a newer version of the Kotlin Gradle plugin.                       │
+│ Find the latest version on https://kotlinlang.org/docs/releases.html#release-details, then   │
+│ update the                                                                                   │
+│ version number of the plugin with id "org.jetbrains.kotlin.android" in the plugins block of  │
+│ /home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/settings.gradle.      │
+│                                                                                              │
+│ Alternatively (if your project was created before Flutter 3.19), update                      │
+│ /home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/build.gradle          │
+│ ext.kotlin_version = '<latest-version>'                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
 Gradle task assembleRelease failed with exit code 1
 ```
 
