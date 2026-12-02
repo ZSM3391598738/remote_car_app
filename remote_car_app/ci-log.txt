@@ -1,7 +1,7 @@
 # CI 失败日志
 
-- run: 46831848356
-- sha: 704f4af4c981ee44f6568447c72247abefaf436d
+- run: 46837186972
+- sha: 2267b488dd7d51f536a80756b40cb72af1e3f2ec
 
 ## shell.log
 ```text
@@ -98,7 +98,7 @@ Analyzing remote_car_app...
 warning • The include file 'package:flutter_lints/flutter_lints.yaml' in '/home/runner/work/remote_car_app/remote_car_app/remote_car_app/analysis_options.yaml' can't be found when analyzing '/home/runner/work/remote_car_app/remote_car_app/remote_car_app' • analysis_options.yaml:1:10 • include_file_not_found
 warning • Unused import: 'package:amap_flutter_map/amap_flutter_map.dart' • lib/features/map/map_page.dart:2:8 • unused_import
 
-2 issues found. (ran in 8.8s)
+2 issues found. (ran in 10.3s)
 ```
 
 ## test.log
@@ -128,18 +128,7 @@ warning • Unused import: 'package:amap_flutter_map/amap_flutter_map.dart' • 
 ```text
 
 Running Gradle task 'assembleRelease'...                        
-Warning: The plugin flutter_plugin_android_lifecycle requires Android SDK version 35 or higher.
-For more information about build configuration, see https://flutter.dev/to/review-gradle-config.
-Your project is configured to compile against Android SDK 34, but the following plugin(s) require to be compiled against a higher Android SDK version:
-- flutter_plugin_android_lifecycle compiles against Android SDK 35
-Fix this issue by compiling against the highest Android SDK version (they are backward compatible).
-Add the following to /home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/app/build.gradle:
-
-    android {
-        compileSdk = 35
-        ...
-    }
-
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
 Checking the license for package Android SDK Build-Tools 30.0.3 in /usr/local/lib/android/sdk/licenses
 License for package Android SDK Build-Tools 30.0.3 accepted.
 Preparing "Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)".
@@ -147,13 +136,6 @@ Preparing "Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)".
 Installing Android SDK Build-Tools 30.0.3 in /usr/local/lib/android/sdk/build-tools/30.0.3
 "Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)" complete.
 "Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)" finished.
-Checking the license for package Android SDK Platform 29 in /usr/local/lib/android/sdk/licenses
-License for package Android SDK Platform 29 accepted.
-Preparing "Install Android SDK Platform 29 (revision: 5)".
-"Install Android SDK Platform 29 (revision: 5)" ready.
-Installing Android SDK Platform 29 in /usr/local/lib/android/sdk/platforms/android-29
-"Install Android SDK Platform 29 (revision: 5)" complete.
-"Install Android SDK Platform 29 (revision: 5)" finished.
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
@@ -165,7 +147,10 @@ FAILURE: Build failed with an exception.
 Execution failed for task ':amap_flutter_map:verifyReleaseResources'.
 > A failure occurred while executing com.android.build.gradle.tasks.VerifyLibraryResourcesTask$Action
    > Android resource linking failed
-     ERROR:/home/runner/work/remote_car_app/remote_car_app/remote_car_app/build/amap_flutter_map/intermediates/merged_res/release/values/values.xml:194: AAPT: error: resource android:attr/lStar not found.
+     ERROR:AAPT: aapt2 E 12-02 08:01:57  3481  3481 LoadedArsc.cpp:94] RES_TABLE_TYPE_TYPE entry offsets overlap actual entry data.
+     aapt2 E 12-02 08:01:57  3481  3481 ApkAssets.cpp:149] Failed to load resources table in APK '/usr/local/lib/android/sdk/platforms/android-35/android.jar'.
+     error: failed to load include path /usr/local/lib/android/sdk/platforms/android-35/android.jar.
+
 
 
 * Try:
@@ -175,8 +160,8 @@ Execution failed for task ':amap_flutter_map:verifyReleaseResources'.
 
 * Get more help at https://help.gradle.org
 
-BUILD FAILED in 2m 18s
-Running Gradle task 'assembleRelease'...                          138.8s
+BUILD FAILED in 1m 58s
+Running Gradle task 'assembleRelease'...                          119.5s
 Gradle task assembleRelease failed with exit code 1
 ```
 
