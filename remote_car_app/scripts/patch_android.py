@@ -283,7 +283,7 @@ def main() -> int:
     patch_manifest(root)
     patch_app_gradle(root)
     patch_toolchain(root)
-    patch_root_gradle(root)
+    # patch_root_gradle(root)
     print("=== 修补完成 ===")
     return 0
 
