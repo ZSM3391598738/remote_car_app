@@ -6,15 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       amap_key:
-        description: "高德 Android Key（可留空，留空则地图白屏）"
+        description: "高德 Android Key（可留空）"
         required: false
         default: ""
 
 permissions:
-  contents: read
+  contents: write
 
-# 注意：当前仓库把工程放在了 remote_car_app/ 子目录（网页上传多带了一层）。
-# 等以后把工程挪到仓库根目录，删掉下面两行 working-directory 即可。
 defaults:
   run:
     working-directory: remote_car_app
@@ -24,10 +22,8 @@ jobs:
     name: 编译 release APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: 安装 JDK 17
         uses: actions/setup-java@v4
@@ -42,53 +38,67 @@ jobs:
           channel: stable
           cache: true
 
-      - name: 生成 debug 签名并打印 SHA1
+      - name: 打印 debug SHA1
         run: |
           KS="$HOME/.android/debug.keystore"
-          if [ ! -f "$KS" ]; then
-            mkdir -p "$HOME/.android"
-            keytool -genkeypair -v -keystore "$KS" -storepass android \
-              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-          fi
-          echo "===== 复制下面这行到高德控制台 ====="
+          [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           keytool -list -v -keystore "$KS" -alias androiddebugkey \
-            -storepass android -keypass android | grep -E "SHA1:|SHA-1:"
+            -storepass android -keypass android | grep -E "SHA1:"
           echo "包名：com.example.remote_car_app"
-          echo "===================================="
 
       - name: 生成 android 壳并打补丁
         env:
           AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY || github.event.inputs.amap_key }}
-        run: bash scripts/prepare_android.sh
+        run: bash scripts/prepare_android.sh 2>&1 | tee shell.log
 
       - name: 拉取依赖
-        run: flutter pub get
+        run: flutter pub get 2>&1 | tee pubget.log
 
-      - name: 静态检查（不阻断）
-        run: flutter analyze --no-fatal-infos || true
-
-      - name: 单元测试（不阻断）
-        run: flutter test || true
+      - name: 静态检查 + 单测（不阻断，但记录全部错误）
+        run: |
+          flutter analyze --no-fatal-infos > analyze.log 2>&1 || true
+          flutter test > test.log 2>&1 || true
+          echo "===== analyze.log ====="; cat analyze.log
+          echo "===== test.log（尾部）====="; tail -60 test.log
+          grep -E "^[[:space:]]*(error|warning)" analyze.log | head -25 | sed 's/^/::error::/' || true
+          grep -E "Expected:|Actual:|^[[:space:]]*error" test.log | head -10 | sed 's/^/::error::/' || true
 
       - name: 编译 APK
         env:
           AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY || github.event.inputs.amap_key }}
         run: |
+          set +e
           flutter build apk --release \
-            --dart-define=AMAP_ANDROID_KEY="${AMAP_ANDROID_KEY}"
-
-      - name: 重命名产物
-        run: |
-          mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk \
-             "dist/remote-car-app-r${{ github.run_number }}.apk"
-          ls -lh dist/
+            --dart-define=AMAP_ANDROID_KEY="${AMAP_ANDROID_KEY}" > build.log 2>&1
+          code=$?
+          echo "退出码: $code"
+          echo "----- build.log 尾部 150 行 -----"
+          tail -150 build.log
+          grep -nE "error:|FAILURE:|What went wrong|Caused by|Execution failed|Could not|A problem occurred|\.dart:[0-9]+:" build.log \
+            | head -25 | sed 's/^/::error::/' || true
+          exit $code
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
         with:
           name: remote-car-app-apk
-          path: remote_car_app/dist/*.apk
+          path: remote_car_app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: warn
           retention-days: 30
+
+      - name: 失败时把日志发成 commit 评论
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for f in analyze.log test.log build.log shell.log pubget.log; do
+            if [ -f "$f" ]; then echo "===== $f （尾部 150 行）====="; tail -150 "$f"; fi
+          done > report.txt
+          head -c 60000 report.txt | jq -Rs '{body: .}' > payload.json
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
+            -d @payload.json > /dev/null && echo "日志已发到 commit 评论"
