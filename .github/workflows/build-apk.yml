@@ -1,5 +1,5 @@
 # ============================================================================
-# 云端构建 Android APK（v4）
+# 云端构建 Android APK（v5）
 #
 # 失败时会把完整日志提交回仓库 remote_car_app/ci-log.txt（匿名可读，便于排查）。
 # 地图出图：仓库 Settings → Secrets and variables → Actions 新建 AMAP_ANDROID_KEY
@@ -71,7 +71,8 @@ jobs:
       - name: 拉取依赖
         run: flutter pub get 2>&1 | tee pubget.log
 
-      # 高德插件是 2021 年的工程：jcenter 已关停、3dmap 用 compileOnly 导致运行期缺类
+      # 高德插件是 2021 年的工程：jcenter 已关停、3dmap 用 compileOnly 导致运行期缺类、
+      # compileSdkVersion 停在 29 会让资源链接找不到 android:attr/lStar（API 31 才有）
       - name: 修补高德插件旧 Gradle 脚本
         run: |
           f=$(ls -d "$HOME"/.pub-cache/hosted/*/amap_flutter_map-*/android/build.gradle 2>/dev/null | head -1)
@@ -79,10 +80,15 @@ jobs:
           if [ -n "$f" ]; then
             sed -i "s/jcenter()/mavenCentral()/g" "$f"
             sed -i "s/compileOnly 'com.amap.api:3dmap/implementation 'com.amap.api:3dmap/" "$f"
+            sed -i "s/compileSdkVersion 29/compileSdk = 35/" "$f"
             sed -i "s|^android {|android {\\n    namespace 'com.amap.flutter.amap_flutter_map'|" "$f"
             echo "----- 修补后 -----"
             cat "$f"
           fi
+          # 宿主 app 也用 35：flutter_plugin_android_lifecycle 2.0.26 是按 SDK 35 编译的，
+          # 低于 35 会在 checkReleaseAarMetadata 阶段直接被拒
+          sed -i "s/compileSdk = 34/compileSdk = 35/" android/app/build.gradle
+          grep -nE "compileSdk|namespace" android/app/build.gradle || true
 
       - name: 静态检查
         run: |
