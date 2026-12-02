@@ -1,7 +1,7 @@
 # CI 失败日志
 
-- run: 46830598146
-- sha: 376c8c87bf88ea8ed572909e4c0bc3a17b5ea788
+- run: 46831848356
+- sha: 704f4af4c981ee44f6568447c72247abefaf436d
 
 ## shell.log
 ```text
@@ -14,7 +14,6 @@
   + app/build.gradle：minSdk=23, compileSdk=34, 注入 AMAP_KEY
   + AGP 降级到 7.4.2（兼容 amap_flutter_map）
   + Gradle 固定为 7.6.1
-  + 根 build.gradle 追加插件兼容补丁（namespace / compileSdk 兜底）
 === 修补完成 ===
 ==> 自检
     ✓ INTERNET
@@ -97,10 +96,9 @@ Try `flutter pub outdated` for more information.
 Analyzing remote_car_app...                                     
 
 warning • The include file 'package:flutter_lints/flutter_lints.yaml' in '/home/runner/work/remote_car_app/remote_car_app/remote_car_app/analysis_options.yaml' can't be found when analyzing '/home/runner/work/remote_car_app/remote_car_app/remote_car_app' • analysis_options.yaml:1:10 • include_file_not_found
-  error • The name 'SingleChildWidget' isn't a type, so it can't be used as a type argument • lib/app.dart:44:19 • non_type_as_type_argument
 warning • Unused import: 'package:amap_flutter_map/amap_flutter_map.dart' • lib/features/map/map_page.dart:2:8 • unused_import
 
-3 issues found. (ran in 9.8s)
+2 issues found. (ran in 8.8s)
 ```
 
 ## test.log
@@ -130,15 +128,45 @@ warning • Unused import: 'package:amap_flutter_map/amap_flutter_map.dart' • 
 ```text
 
 Running Gradle task 'assembleRelease'...                        
+Warning: The plugin flutter_plugin_android_lifecycle requires Android SDK version 35 or higher.
+For more information about build configuration, see https://flutter.dev/to/review-gradle-config.
+Your project is configured to compile against Android SDK 34, but the following plugin(s) require to be compiled against a higher Android SDK version:
+- flutter_plugin_android_lifecycle compiles against Android SDK 35
+Fix this issue by compiling against the highest Android SDK version (they are backward compatible).
+Add the following to /home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/app/build.gradle:
+
+    android {
+        compileSdk = 35
+        ...
+    }
+
+Checking the license for package Android SDK Build-Tools 30.0.3 in /usr/local/lib/android/sdk/licenses
+License for package Android SDK Build-Tools 30.0.3 accepted.
+Preparing "Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)".
+"Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)" ready.
+Installing Android SDK Build-Tools 30.0.3 in /usr/local/lib/android/sdk/build-tools/30.0.3
+"Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)" complete.
+"Install Android SDK Build-Tools 30.0.3 (revision: 30.0.3)" finished.
+Checking the license for package Android SDK Platform 29 in /usr/local/lib/android/sdk/licenses
+License for package Android SDK Platform 29 accepted.
+Preparing "Install Android SDK Platform 29 (revision: 5)".
+"Install Android SDK Platform 29 (revision: 5)" ready.
+Installing Android SDK Platform 29 in /usr/local/lib/android/sdk/platforms/android-29
+"Install Android SDK Platform 29 (revision: 5)" complete.
+"Install Android SDK Platform 29 (revision: 5)" finished.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
 
 FAILURE: Build failed with an exception.
 
-* Where:
-Build file '/home/runner/work/remote_car_app/remote_car_app/remote_car_app/android/build.gradle' line: 24
-
 * What went wrong:
-A problem occurred evaluating root project 'android'.
-> Cannot run Project.afterEvaluate(Closure) when the project is already evaluated.
+Execution failed for task ':amap_flutter_map:verifyReleaseResources'.
+> A failure occurred while executing com.android.build.gradle.tasks.VerifyLibraryResourcesTask$Action
+   > Android resource linking failed
+     ERROR:/home/runner/work/remote_car_app/remote_car_app/remote_car_app/build/amap_flutter_map/intermediates/merged_res/release/values/values.xml:194: AAPT: error: resource android:attr/lStar not found.
+
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -147,8 +175,8 @@ A problem occurred evaluating root project 'android'.
 
 * Get more help at https://help.gradle.org
 
-BUILD FAILED in 1m 17s
-Running Gradle task 'assembleRelease'...                           78.1s
+BUILD FAILED in 2m 18s
+Running Gradle task 'assembleRelease'...                          138.8s
 Gradle task assembleRelease failed with exit code 1
 ```
 
