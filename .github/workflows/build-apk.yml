@@ -1,5 +1,5 @@
 # ============================================================================
-# 云端构建 Android APK（v7：修清单 applicationName 占位符 + 编译版本统一 34）
+# 云端构建 Android APK（v8：清单占位符 + 全插件 compileSdk 34 + Kotlin 1.9.24）
 #
 # 失败时会把完整日志提交回仓库 remote_car_app/ci-log.txt（匿名可读，便于排查）。
 # 地图出图：仓库 Settings → Secrets and variables → Actions 新建 AMAP_ANDROID_KEY
@@ -108,6 +108,33 @@ jobs:
           fi
           # 宿主 app 保持 patch_android.py 写入的 compileSdk 34（两端版本必须一致）
           grep -nE "compileSdk|namespace" android/app/build.gradle || true
+
+      # 两处"版本对不上"：
+      # ① flutter_plugin_android_lifecycle 2.0.26 把自己的 compileSdk 声明成 35，
+      #    于是它自己的 verifyReleaseResources 又去加载 android-35/android.jar，
+      #    再次撞上 AGP 7.4.2 那个老 aapt2 读不懂新资源表的问题。
+      #    → 把 pub-cache 里所有插件的 compileSdk 一律压到 34（与宿主 app 保持一致）。
+      # ② Kotlin Gradle 插件还是 1.7.10，而依赖里的 kotlin-stdlib / annotation-jvm 已是 1.9.x，
+      #    元数据版本 1.9.0 远超 1.7.1 → 报 "Module was compiled with an incompatible version of Kotlin"。
+      #    → 提到 1.9.24（KGP 1.9 支持 Gradle 6.8~8.1、AGP 4.2~8.1，我们 7.6.1 + 7.4.2 都在范围内）。
+      # 小陷阱：sed 替换串不能以数字开头（\11.9.24 会被当成第 11 个反向引用），所以改成整行重写。
+      - name: 统一插件 compileSdk + 升级 Kotlin
+        run: |
+          echo "=== ① 插件 compileSdk 统一压到 34 ==="
+          while IFS= read -r b; do
+            sed -i -E \
+              -e 's/^([[:space:]]*)compileSdkVersion[[:space:]]*[0-9]+/\1compileSdk = 34/' \
+              -e 's/^([[:space:]]*)compileSdk[[:space:]]*=?[[:space:]]*[0-9]+/\1compileSdk = 34/' \
+              "$b"
+            printf '  %-45s %s\n' "$(basename "$(dirname "$(dirname "$b")")")" \
+              "$(grep -m1 -E '^[[:space:]]*compileSdk' "$b" | sed 's/^ *//')"
+          done < <(find "$HOME/.pub-cache/hosted" -maxdepth 5 -path '*/android/build.gradle' -type f 2>/dev/null)
+          echo "  宿主 app：$(grep -m1 -E 'compileSdk' android/app/build.gradle | sed 's/^ *//')"
+
+          echo "=== ② Kotlin Gradle 插件 → 1.9.24 ==="
+          sed -i -E "s/^([[:space:]]*)id [\"']org\.jetbrains\.kotlin\.android[\"'] version [\"'][^\"']*[\"']/\1id \"org.jetbrains.kotlin.android\" version \"1.9.24\"/" android/settings.gradle
+          sed -i -E "s/^([[:space:]]*)ext\.kotlin_version[[:space:]]*=[[:space:]]*.*/\1ext.kotlin_version = \"1.9.24\"/" android/build.gradle
+          grep -nE "kotlin" android/settings.gradle android/build.gradle || true
 
       - name: 静态检查
         run: |
