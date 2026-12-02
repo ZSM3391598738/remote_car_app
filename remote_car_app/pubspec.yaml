@@ -1,0 +1,32 @@
+name: remote_car_app
+description: 遥控车控制 App（ESP32 + WebSocket 通信，高德地图实时定位，支持 Mock 模拟与真实模式）
+publish_to: 'none'
+version: 0.3.0+3
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 状态管理只用 Provider，不引入其他状态框架
+  provider: ^6.1.2
+  # WebSocket 客户端（Android / iOS / Web 通用）
+  web_socket_channel: ^2.4.5
+  # 设置持久化（IP / 端口 / 模式）
+  shared_preferences: ^2.2.2
+  # 高德地图（注意：官方插件最后更新于 2021-11，AGP 8 需要额外补 namespace，见 docs/amap_setup.md）
+  amap_flutter_map: ^3.0.0
+  # 高德基础库：LatLng / AMapApiKey 等类型来源
+  amap_flutter_base: ^3.0.0
+  # 定位权限申请
+  permission_handler: ^11.3.1
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
